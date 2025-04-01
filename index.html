@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Homework #4: D3 Transition - CSE 578 - Spring 2025</title>
+    <link rel="stylesheet" href="danjanku.css">
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <script defer src="danjanku.js"></script>
+</head>
+<body>
+
+    <h1>D3 Transitions Homework</h1>
+    <p>Name: Deepikaa Anjan Kumar | Email: danjanku@asu.edu</p>
+
+    <!-- Control Panel -->
+    <div id="control-panel">
+        <label for="attribute">Attribute:</label>
+        <select id="attribute">
+            <option value="revenue">Revenue</option>
+            <option value="expenditure">Expenditure</option>
+            <option value="road">Road</option>
+            <option value="Otax">Other Taxes</option>
+            <option value="debt">Debt</option>
+        </select>
+
+        <label for="scale-toggle">Attribute Scale:</label>
+        <input type="checkbox" id="scale-toggle">
+
+        <label for="year">Year:</label>
+        <input type="range" id="year" min="1992" max="2019" step="1">
+        <span id="year-display">1992</span>
+
+        <button id="play-button">Play</button>
+    </div>
+
+    <!-- Visualization Panels -->
+    <div id="visualization">
+        <div id="hex-map"></div>
+        <div id="line-chart"></div>
+    </div>
+
+</body>
+</html>

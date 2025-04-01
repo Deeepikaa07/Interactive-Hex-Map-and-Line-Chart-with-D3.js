@@ -23,7 +23,7 @@ Name your html file `index.html`. Create three panels on your page: one will be 
 
 For this assignment, you will store your CSS and Javascript code in their own separate files, naming the files with your ASURITE. For example, I would name my files `cbryan16.css` and `cbryan16.js`, and link to them from my `index.html`.
 
-## Step 3: Create your control panel controls and import the dataset
+## Step 2: Create your control panel controls and import the dataset
 
 The control panel should have the following controls (you may add additional controls if you want) with appropriate labeling:
 
