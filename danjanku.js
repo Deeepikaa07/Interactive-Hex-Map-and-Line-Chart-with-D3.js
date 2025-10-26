@@ -1,146 +1,245 @@
-// Loading dataset and initializing
-d3.csv("finance.csv").then(data => {
-    // Converting data types with column names
-    data.forEach(d => {
-        d.year = +d.Year;
-        d.revenue = +d["Totals.Revenue"];
-        d.expenditure = +d["Totals.Expenditure"];
-        d.debt = +d["Totals. Debt at end of fiscal year"];
-        d.road = +d["Details.Transportation.Highways.Highways Total Expenditure"]
-        d.Otax = +d["Details.Other taxes"]
-        d.state = d.State;
-    });
-
-    const attributes = ["revenue", "expenditure", "debt", "road", "Otax"];
-    let sltdattr = "revenue";
-    let sltdyr = 1992;
-    let sltdallyrs = false;
-    let sltdstates = [];
-
-    // Creating Hex 
-    const w = 600, h = 500;
-    const svghex = d3.select("#hex-map").append("svg")
-        .attr("width", w)
-        .attr("height", h);
-
-    function updateHexMap() {
-        const hexrad = 25; // size of hexagons
-        const hexw = Math.sqrt(6) * hexrad; // H-distance between hexagons
-        const hexh = 2 * hexrad * 1; // V-distance (factoring in overlap)
-    
-        const flterddata = data.filter(d => d.year === sltdyr);
-        const clrscale = d3.scaleSequential(d3.interpolateBlues)
-            .domain(sltdallyrs ? 
-                [d3.min(data, d => d[sltdattr]), d3.max(data, d => d[sltdattr])] : 
-                [d3.min(flterddata, d => d[sltdattr]), d3.max(flterddata, d => d[sltdattr])]
-            );
-    
-        function hexagonPoints(cx, cy, r) {
-            return [
-                [cx + r * Math.cos(0), cy + r * Math.sin(0)],
-                [cx + r * Math.cos(Math.PI / 3), cy + r * Math.sin(Math.PI / 3)],
-                [cx + r * Math.cos(2 * Math.PI / 3), cy + r * Math.sin(2 * Math.PI / 3)],
-                [cx + r * Math.cos(Math.PI), cy + r * Math.sin(Math.PI)],
-                [cx + r * Math.cos(4 * Math.PI / 3), cy + r * Math.sin(4 * Math.PI / 3)],
-                [cx + r * Math.cos(5 * Math.PI / 3), cy + r * Math.sin(5 * Math.PI / 3)]
-            ].map(d => d.join(",")).join(" ");
+// Modern approach using async/await and ES6+ features
+async function initializeVisualization() {
+    try {
+      // Fetch data using modern fetch API with await
+      const response = await fetch('finance.csv');
+      const csvData = await response.text();
+      const rawData = d3.csvParse(csvData);
+      
+      // Process data using map instead of forEach
+      const processedData = rawData.map(item => ({
+        state: item.State,
+        year: parseInt(item.Year),
+        metrics: {
+          revenue: parseFloat(item["Totals.Revenue"]),
+          expenditure: parseFloat(item["Totals.Expenditure"]),
+          debt: parseFloat(item["Totals. Debt at end of fiscal year"]),
+          transportation: parseFloat(item["Details.Transportation.Highways.Highways Total Expenditure"]),
+          otherTaxes: parseFloat(item["Details.Other taxes"])
         }
-    
-        const states = svghex.selectAll("polygon").data(flterddata, d => d.state);
-    
-        states.enter()
-            .append("polygon")
-            .attr("points", (d, i) => {
-                const cx = (i % 10) * hexw + (hexrad * (i % 2 ? 1 : 0.5));
-                const cy = Math.floor(i / 10) * hexh + 50;
-                return hexagonPoints(cx, cy, hexrad);
-            })
-            .attr("stroke", "#000")
-            .attr("fill", d => clrscale(d[sltdattr]))
-            .on("click", function (event, d) {
-                sltdstates = [d.state];
-                updateLineChart();
-            })
-            .merge(states)
-            .transition().duration(500)
-            .attr("fill", d => clrscale(d[sltdattr]));
-    
-        states.exit().transition().duration(500).remove();
+      }));
+      
+      // Configuration object for visualization settings
+      const config = {
+        dimensions: { width: 600, height: 500 },
+        hexagon: { radius: 25 },
+        currentState: {
+          selectedMetric: "revenue",
+          selectedYear: 1992,
+          useGlobalScale: false,
+          selectedStates: []
+        },
+        transitionDuration: 500
+      };
+      
+      // Create visualization manager
+      const visualizer = new StateFinanceVisualizer(processedData, config);
+      visualizer.initialize();
+      visualizer.setupEventListeners();
+    } catch (error) {
+      console.error("Failed to load or process data:", error);
+    }
+  }
+  
+  class StateFinanceVisualizer {
+    constructor(data, config) {
+      this.data = data;
+      this.config = config;
+      this.animations = {
+        isPlaying: false,
+        interval: null
+      };
+      
+      // Calculate derived constants
+      const { radius } = this.config.hexagon;
+      this.hexWidth = Math.sqrt(6) * radius;
+      this.hexHeight = 2 * radius;
     }
     
+    initialize() {
+      this.createHexMap();
+      this.createLineChart();
+      this.renderVisualizations();
+    }
+    
+    createHexMap() {
+      const { width, height } = this.config.dimensions;
+      this.hexMapSvg = d3.select("#hex-map")
+        .append("svg")
+        .attr("width", width)
+        .attr("height", height);
+    }
+    
+    createLineChart() {
+      const { width, height } = this.config.dimensions;
+      this.lineChartSvg = d3.select("#line-chart")
+        .append("svg")
+        .attr("width", width)
+        .attr("height", height);
         
-
-    // Creating Line Chart
-    const svglne = d3.select("#line-chart").append("svg")
-        .attr("width", w)
-        .attr("height", h);
-
-    const xaxis = d3.scaleLinear().domain([1992, 2019]).range([50, w - 50]);
-    const yaxis = d3.scaleLinear().range([h - 50, 50]);
-
-    function updateLineChart() {
-        const selectedData = data.filter(d => sltdstates.includes(d.state));
-
-        yaxis.domain([0, d3.max(selectedData, d => d[sltdattr])]);
-
-        const lines = svglne.selectAll(".line").data(selectedData, d => d.state);
-
-        lines.enter()
-            .append("path")
-            .attr("class", "line")
-            .attr("fill", "none")
-            .attr("stroke", "steelblue")
-            .attr("d", d => d3.line()
-                .x(d => xaxis(d.year))
-                .y(d => yaxis(d[sltdattr]))
-                (selectedData))
-            .merge(lines)
-            .transition().duration(500)
-            .attr("d", d => d3.line()
-                .x(d => xaxis(d.year))
-                .y(d => yaxis(d[sltdattr]))
-                (selectedData));
-
-        lines.exit().transition().duration(500).remove();
+      // Set up scales
+      this.xScale = d3.scaleLinear()
+        .domain([1992, 2019])
+        .range([50, width - 50]);
+        
+      this.yScale = d3.scaleLinear()
+        .range([height - 50, 50]);
     }
-
-    // Controling Panel Event Listener
-    d3.select("#attribute").on("change", function () {
-        sltdattr = this.value;
-        updateHexMap();
-        updateLineChart();
-    });
-
-    d3.select("#scale-toggle").on("change", function () {
-        sltdallyrs = this.checked;
-        updateHexMap();
-    });
-
-    d3.select("#year").on("input", function () {
-        sltdyr = +this.value;
-        d3.select("#year-display").text(sltdyr);
-        updateHexMap();
-    });
-
-    let playing = false;
-    let interval;
-
-    d3.select("#play-button").on("click", function () {
-        if (playing) {
-            clearInterval(interval);
-            this.txtcontnt = "Play";
+    
+    renderVisualizations() {
+      this.renderHexMap();
+      this.renderLineChart();
+    }
+    
+    renderHexMap() {
+      const { selectedMetric, selectedYear, useGlobalScale } = this.config.currentState;
+      const { radius } = this.config.hexagon;
+      
+      // Filter data for current year
+      const yearData = this.data.filter(d => d.year === selectedYear);
+      
+      // Create color scale
+      const domainValues = useGlobalScale 
+        ? this.data.map(d => d.metrics[selectedMetric])
+        : yearData.map(d => d.metrics[selectedMetric]);
+        
+      const colorScale = d3.scaleSequential(d3.interpolateBlues)
+        .domain([d3.min(domainValues), d3.max(domainValues)]);
+      
+      // Hexagon generator function
+      const generateHexPoints = (centerX, centerY) => {
+        return Array.from({ length: 6 }, (_, i) => {
+          const angle = (i * Math.PI / 3);
+          return [
+            centerX + radius * Math.cos(angle),
+            centerY + radius * Math.sin(angle)
+          ].join(",");
+        }).join(" ");
+      };
+      
+      // Data join pattern with enter/update/exit
+      const hexagons = this.hexMapSvg.selectAll("polygon")
+        .data(yearData, d => d.state);
+      
+      // Enter selection
+      hexagons.enter()
+        .append("polygon")
+        .attr("points", (d, i) => {
+          const col = i % 10;
+          const row = Math.floor(i / 10);
+          const centerX = col * this.hexWidth + (radius * (col % 2 ? 1 : 0.5));
+          const centerY = row * this.hexHeight + 50;
+          return generateHexPoints(centerX, centerY);
+        })
+        .attr("stroke", "#000")
+        .attr("fill", d => colorScale(d.metrics[selectedMetric]))
+        .on("click", (event, d) => {
+          this.config.currentState.selectedStates = [d.state];
+          this.renderLineChart();
+        })
+        .merge(hexagons) // Update selection
+        .transition()
+        .duration(this.config.transitionDuration)
+        .attr("fill", d => colorScale(d.metrics[selectedMetric]));
+      
+      // Exit selection
+      hexagons.exit()
+        .transition()
+        .duration(this.config.transitionDuration)
+        .remove();
+    }
+    
+    renderLineChart() {
+      const { selectedMetric, selectedStates } = this.config.currentState;
+      
+      if (!selectedStates.length) return;
+      
+      // Filter data for selected states
+      const stateData = this.data.filter(d => selectedStates.includes(d.state));
+      
+      // Group data by state
+      const stateGroups = d3.group(stateData, d => d.state);
+      
+      // Update y-scale domain
+      const allValues = stateData.map(d => d.metrics[selectedMetric]);
+      this.yScale.domain([0, d3.max(allValues)]);
+      
+      // Line generator
+      const lineGenerator = d3.line()
+        .x(d => this.xScale(d.year))
+        .y(d => this.yScale(d.metrics[selectedMetric]));
+      
+      // Draw lines
+      const lines = this.lineChartSvg.selectAll(".line")
+        .data(Array.from(stateGroups.entries()), d => d[0]);
+      
+      lines.enter()
+        .append("path")
+        .attr("class", "line")
+        .attr("fill", "none")
+        .attr("stroke", "steelblue")
+        .attr("d", d => lineGenerator(d[1]))
+        .merge(lines)
+        .transition()
+        .duration(this.config.transitionDuration)
+        .attr("d", d => lineGenerator(d[1]));
+      
+      lines.exit()
+        .transition()
+        .duration(this.config.transitionDuration)
+        .remove();
+    }
+    
+    setupEventListeners() {
+      // Metric selector change
+      d3.select("#attribute").on("change", event => {
+        this.config.currentState.selectedMetric = event.target.value;
+        this.renderVisualizations();
+      });
+      
+      // Scale toggle change
+      d3.select("#scale-toggle").on("change", event => {
+        this.config.currentState.useGlobalScale = event.target.checked;
+        this.renderHexMap();
+      });
+      
+      // Year slider input
+      d3.select("#year").on("input", event => {
+        this.config.currentState.selectedYear = parseInt(event.target.value);
+        d3.select("#year-display").text(this.config.currentState.selectedYear);
+        this.renderHexMap();
+      });
+      
+      // Play/pause button
+      d3.select("#play-button").on("click", event => {
+        if (this.animations.isPlaying) {
+          clearInterval(this.animations.interval);
+          event.target.textContent = "Play";
         } else {
-            interval = setInterval(() => {
-                if (sltdyr >= 2019) clearInterval(interval);
-                sltdyr = Math.min(2019, sltdyr + 1);
-                d3.select("#year").property("value", sltdyr);
-                d3.select("#year-display").text(sltdyr);
-                updateHexMap();
-            }, 500);
-            this.txtcontnt = "Pause";
+          this.animations.interval = setInterval(() => {
+            const { selectedYear } = this.config.currentState;
+            if (selectedYear >= 2019) {
+              clearInterval(this.animations.interval);
+              this.animations.isPlaying = false;
+              event.target.textContent = "Play";
+              return;
+            }
+            
+            const newYear = Math.min(2019, selectedYear + 1);
+            this.config.currentState.selectedYear = newYear;
+            
+            d3.select("#year").property("value", newYear);
+            d3.select("#year-display").text(newYear);
+            this.renderHexMap();
+          }, 500);
+          
+          event.target.textContent = "Pause";
         }
-        playing = !playing;
-    });
-
-    updateHexMap();
-});
+        
+        this.animations.isPlaying = !this.animations.isPlaying;
+      });
+    }
+  }
+  
+  // Initialize when page loads
+  document.addEventListener('DOMContentLoaded', initializeVisualization);
